@@ -29,7 +29,7 @@ export default function CameraController({ cam, uniforms, free, motion, tracking
     }
     const smooth = angles.current
     for (let i=0; i<3; i++) {
-      smooth[i] = THREE.MathUtils.damp(smooth[i], motion.current[i], 7, dt)
+      smooth[i] = THREE.MathUtils.damp(smooth[i], motion.current[i], 10, dt)
     }
     // Anchor to the current orbit when tracking starts after manual rotation.
     if (free && !orbit.current) {

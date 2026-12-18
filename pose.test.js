@@ -12,5 +12,11 @@ test('moving right, up and closer raises the camera and reduces distance',()=>{
   assert.ok(az>0 && el>0 && zoom<0)
 })
 test('large movements stay bounded',()=>{
-  assert.deepEqual(offset(center,{x:1,y:1,size:0.05}),[-38,-24,0.32])
+  assert.deepEqual(offset(center,{x:1,y:1,size:0.05}),[-78,-52,0.52])
+})
+test('a small head movement gives an obvious change in perspective',()=>{
+  const [az,el,zoom] = offset(center,{x:0.45,y:0.45,size:0.275})
+  assert.ok(Math.abs(az-18)<1e-6)
+  assert.ok(Math.abs(el-12)<1e-6)
+  assert.ok(Math.exp(zoom)<0.89)
 })
