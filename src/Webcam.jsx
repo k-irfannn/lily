@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { createDetector } from './tracking'
-import { facePosition, offset } from './pose'
+import { facePosition, offset, handPosition, handOffset } from './pose'
 
 export default function Webcam({ motion, setTracking }) {
   const active = useRef(null)
   const [status, setStatus] = useState('')
-  const [enabled, setEnabled] = useState(false)
+  const [mode, setMode] = useState(null)
   const [ready, setReady] = useState(false)
 
   function stop(message = '') {
@@ -20,7 +20,7 @@ export default function Webcam({ motion, setTracking }) {
     motion.current = [0,0,0]
     setTracking(false)
     setReady(false)
-    setEnabled(false)
+    setMode(null)
     setStatus(message)
   }
 
@@ -33,14 +33,16 @@ export default function Webcam({ motion, setTracking }) {
     }
   }, [])
 
-  async function start() {
+  async function start(next) {
+    if (active.current) stop()
+    const hand = next === 'hand'
     if (!navigator.mediaDevices?.getUserMedia) return stop('Open in Chrome on localhost or HTTPS to use the camera.')
     const video = document.createElement('video')
     video.playsInline = video.muted = true
     const session = { video }
     active.current = session
     const live = () => active.current === session
-    setEnabled(true)
+    setMode(next)
     setStatus('Allow camera access to begin')
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -53,7 +55,7 @@ export default function Webcam({ motion, setTracking }) {
       setStatus('Starting local tracking…')
       await video.play()
       if (!live()) return
-      const detector = await createDetector()
+      const detector = await createDetector(hand)
       if (!live()) return detector.close()
       session.detector = detector
       let lastSeen = -Infinity, lastTime = -1
@@ -63,20 +65,21 @@ export default function Webcam({ motion, setTracking }) {
           const now = performance.now()
           if (video.readyState >= 2 && video.currentTime !== lastTime) {
             lastTime = video.currentTime
-            const box = detector.detectForVideo(video, now).detections[0]?.boundingBox
-            if (box) {
-              const point = facePosition(box,video.videoWidth,video.videoHeight)
+            const result = detector.detectForVideo(video, now)
+            const detected = hand ? result.landmarks[0] : result.detections[0]?.boundingBox
+            if (detected) {
+              const point = (hand ? handPosition : facePosition)(detected,video.videoWidth,video.videoHeight)
               session.center ??= point
-              motion.current = offset(session.center,point)
+              motion.current = (hand ? handOffset : offset)(session.center,point)
               lastSeen = now
               setReady(true)
               setTracking(true)
-              setStatus('Move your head to look around · Lean in to zoom')
+              setStatus(hand ? 'Move palm to rotate · Pinch to zoom in · Spread to zoom out' : 'Move your head to look around · Lean in to zoom')
             }
           }
           if (now - lastSeen > 750) {
             motion.current = [0,0,0]
-            setStatus('Face the camera to track')
+            setStatus(hand ? 'Show one palm with thumb and index slightly apart' : 'Face the camera to track')
             setReady(false)
           }
           session.timer = setTimeout(tick, 65)
@@ -97,11 +100,18 @@ export default function Webcam({ motion, setTracking }) {
   return <aside>
     <span role="status">{status}</span>
     {ready && <button onClick={() => {active.current.center = null}}>Recenter</button>}
-    <button aria-pressed={enabled} title="Head tracking runs locally. No audio or recording."
-      onClick={() => enabled ? stop() : start()}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-        <rect x="2" y="6" width="13" height="12" rx="3"/><path d="M15 10l7-4v12l-7-4z"/>
-      </svg>{enabled ? 'Camera off' : 'Enable webcam'}
-    </button>
+    {['head','hand'].map(kind => (
+      <button key={kind} aria-pressed={mode === kind}
+        title="Uses your camera locally. No audio or recording."
+        onClick={() => mode === kind ? stop() : start(kind)}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {kind === 'head' ? <path d="M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M8 10a4 4 0 1 0 8 0 4 4 0 1 0-8 0M6 19q6-8 12 0"/>
+            : <path d="M7 13V5a1.6 1.6 0 0 1 3.2 0v6-8a1.6 1.6 0 0 1 3.2 0v8-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v7a7 7 0 0 1-7 7q-4 0-6-3l-4-6q-1-3 2-2L7 13"/>}
+        </svg>
+        {kind === 'head' ? 'Head tracking' : 'Hand tracking'}
+      </button>
+    ))}
+    {mode && <button onClick={() => stop()}>Camera off</button>}
   </aside>
 }

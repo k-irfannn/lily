@@ -20,3 +20,23 @@ test('a small head movement gives an obvious change in perspective',()=>{
   assert.ok(Math.abs(el-12)<1e-6)
   assert.ok(Math.exp(zoom)<0.89)
 })
+
+import {handPosition, handOffset} from './src/pose.js'
+function palm(gap, x=0.5, y=0.5, scale=0.1) {
+  const points = Array.from({length:21},()=>({x,y}))
+  points[5].x -= scale/2
+  points[17].x += scale/2
+  points[8].x += gap*scale
+  return handPosition(points,640,480)
+}
+test('pinch and spread change zoom independently of rotation',()=>{
+  const base = palm(0.8)
+  const close = handOffset(base,palm(0.1))
+  const far = handOffset(base,palm(1.5))
+  assert.deepEqual(close.slice(0,2),[0,0])
+  assert.ok(close[2]<-0.4 && far[2]>0.4)
+})
+test('moving the palm or changing hand size preserves relative zoom',()=>{
+  const [az,el,z] = handOffset(palm(0.8),palm(0.8,0.35,0.4,0.2))
+  assert.ok(az>40 && el>16 && Math.abs(z)<1e-6)
+})
