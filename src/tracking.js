@@ -17,7 +17,7 @@ export async function createDetector(hand = false) {
     }, {
       baseOptions: {modelAssetBuffer: new Uint8Array(bytes)},
       runningMode: 'VIDEO',
-      ...(hand ? {numHands: 1, minHandDetectionConfidence: 0.6} : {minDetectionConfidence: 0.6})
+      ...(hand ? {numHands: 2, minHandDetectionConfidence: 0.6} : {minDetectionConfidence: 0.6})
     })
   } finally {
     URL.revokeObjectURL(url)

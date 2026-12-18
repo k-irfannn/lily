@@ -11,3 +11,5 @@ Frames are processed in the browser. The app requests no audio and saves no vide
 Adapted from Arpita Tech AI's Love Words Flower. Uses MediaPipe Tasks Vision and the [BlazeFace short-range model](https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite).
 
 Hand controls use the [MediaPipe Hand Landmarker](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task).
+
+Rotation is inverted in both modes. In Hand tracking, hold both thumb–index pinches closed to form a bud. Spread both thumb–index pairs to bloom. Hold for at least 150 ms. Lower your hands to keep the last pose. Press R to replay.

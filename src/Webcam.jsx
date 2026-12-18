@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createDetector } from './tracking'
-import { facePosition, offset, handPosition, handOffset } from './pose'
+import { facePosition, offset, handPosition, handOffset, bloomGesture } from './pose'
 
-export default function Webcam({ motion, setTracking }) {
+export default function Webcam({ gesture, motion, setTracking }) {
   const active = useRef(null)
   const [status, setStatus] = useState('')
   const [mode, setMode] = useState(null)
@@ -11,6 +11,7 @@ export default function Webcam({ motion, setTracking }) {
   function stop(message = '') {
     const session = active.current
     active.current = null
+    gesture.current = null
     if (session) {
       clearTimeout(session.timer)
       session.stream?.getTracks().forEach(track => track.stop())
@@ -66,15 +67,28 @@ export default function Webcam({ motion, setTracking }) {
           if (video.readyState >= 2 && video.currentTime !== lastTime) {
             lastTime = video.currentTime
             const result = detector.detectForVideo(video, now)
-            const detected = hand ? result.landmarks[0] : result.detections[0]?.boundingBox
-            if (detected) {
-              const point = (hand ? handPosition : facePosition)(detected,video.videoWidth,video.videoHeight)
+            const hands = hand ? result.landmarks.map(points =>
+              handPosition(points, video.videoWidth, video.videoHeight)) : []
+            const command = bloomGesture(session, hands, now)
+            const box = !hand && result.detections[0]?.boundingBox
+            if (hands.length === 2) {
+              session.lastPair = lastSeen = now
+              session.center = null
+              motion.current = [0,0,0]
+              setTracking(true)
+              setReady(false)
+              if (command) gesture.current = command
+              setStatus(command === 'bud' ? 'Bud · Spread both pinches to bloom'
+                : command === 'bloom' ? 'Bloom · Pinch both hands to close'
+                : 'Two hands · Pinch both for a bud · Spread both to bloom')
+            } else if (box || (hands.length === 1 && now - (session.lastPair ?? -Infinity) > 400)) {
+              const point = hand ? hands[0] : facePosition(box,video.videoWidth,video.videoHeight)
               session.center ??= point
               motion.current = (hand ? handOffset : offset)(session.center,point)
               lastSeen = now
               setReady(true)
               setTracking(true)
-              setStatus(hand ? 'Move palm to rotate · Pinch to zoom in · Spread to zoom out' : 'Move your head to look around · Lean in to zoom')
+              setStatus(hand ? 'Pinch to zoom in · Spread to zoom out · Show both hands to bloom' : 'Move your head to look around · Lean in to zoom')
             }
           }
           if (now - lastSeen > 750) {

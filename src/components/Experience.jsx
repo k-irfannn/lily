@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing'
 import * as THREE from 'three'
@@ -20,7 +20,7 @@ function Lighting() {
   )
 }
 
-export default function Experience({ atlas, flower, playId, motion, tracking }) {
+export default function Experience({ atlas, flower, playId, gesture, motion, tracking }) {
   const [free, setFree] = useState(false)
   const uniforms = useMemo(
     () => ({
@@ -31,11 +31,15 @@ export default function Experience({ atlas, flower, playId, motion, tracking }) 
     }),
     [flower]
   )
+  const timeline = useRef(null)
+  const lastCommand = useRef(null)
   const cam = useMemo(() => ({}), [])
 
   useLayoutEffect(() => {
     setFree(false)
     const tl = createGrowthTimeline(uniforms, cam, { onComplete: () => setFree(true) })
+    timeline.current = tl
+    gesture.current = null
     // dev helpers: ?seek=12 jumps into the growth, &pause freezes it there
     const q = new URLSearchParams(window.location.search)
     const seek = Number(q.get('seek'))
@@ -47,7 +51,31 @@ export default function Experience({ atlas, flower, playId, motion, tracking }) 
   }, [uniforms, cam, playId])
 
   useFrame((_, dt) => {
-    uniforms.uTime.value += Math.min(dt, 0.05)
+    const step = Math.min(dt, 0.05)
+    uniforms.uTime.value += step
+    const command = gesture.current
+    if (command && command !== lastCommand.current) {
+      lastCommand.current = command
+      timeline.current.pause()
+    }
+    // Keep the last requested pose after the user lowers their hands.
+    if (!lastCommand.current) return
+    const open = lastCommand.current === 'bloom'
+    const approach = (value, goal, speed) =>
+      value + THREE.MathUtils.clamp(goal-value, -speed*step, speed*step)
+    for (const [key, goal] of Object.entries({
+      uGrow:1, uAssemble:1, uLeaf:1, uLeafOpen:1, uDust:1, uSway:1,
+      uBudScale:open ? 1 : 0.52, uBloom:open ? 1 : 0
+    })) {
+      const u = uniforms[key]
+      u.value = approach(u.value,goal,key === 'uBloom' ? 0.36 : 0.48)
+    }
+    // A gesture during the opening shot also completes the camera reveal.
+    if (!free) {
+      const end = {radius:16.4,az:221,el:19,follow:0,ty:4.2}
+      for (const key of Object.keys(end)) cam[key] = THREE.MathUtils.damp(cam[key], end[key], 1.6, step)
+      if (Math.abs(cam.radius-end.radius)<0.035 && Math.abs(cam.az-end.az)<0.4) setFree(true)
+    }
   })
 
   return (

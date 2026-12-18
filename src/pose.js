@@ -9,8 +9,8 @@ export function facePosition(box, width, height) {
 export function offset(center, current) {
   // A front camera's raw image is reversed relative to the viewer.
   return [
-    limit((center.x - current.x) * 576, 120),
-    limit((center.y - current.y) * 384, 68),
+    limit((current.x - center.x) * 576, 120),
+    limit((current.y - center.y) * 384, 68),
     limit(Math.log(center.size / current.size) * 1.8, 0.65)
   ]
 }
@@ -27,8 +27,20 @@ export function handPosition(points, width, height) {
 
 export function handOffset(center, point) {
   return [
-    limit((center.x-point.x)*432,135),
-    limit((center.y-point.y)*264,68),
+    limit((point.x-center.x)*432,135),
+    limit((point.y-center.y)*264,68),
     limit((point.gap-center.gap)*0.8,0.65)
   ]
+}
+
+// Both normalized gaps must agree for a short hold. Ignore mixed gestures.
+export function bloomGesture(state, hands, now) {
+  const next = hands.length !== 2 ? null
+    : hands.every(p => p.gap < 0.34) ? 'bud'
+    : hands.every(p => p.gap > 0.86) ? 'bloom' : null
+  if (state.pending !== next) {
+    state.pending = next
+    state.since = now
+  }
+  return next && now - state.since >= 150 ? next : null
 }
