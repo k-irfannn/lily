@@ -10,7 +10,7 @@ const DEG = Math.PI / 180
  * Scripted cinematography while the flower grows (values tweened by the master timeline),
  * then hands over to mouse/touch orbit + zoom with a slow auto-orbit.
  */
-export default function CameraController({ cam, uniforms, free }) {
+export default function CameraController({ cam, uniforms, free, motion, tracking }) {
   const { camera, size } = useThree()
   const controls = useRef()
   const target = useRef(new THREE.Vector3(0, 1, 0))
@@ -19,8 +19,27 @@ export default function CameraController({ cam, uniforms, free }) {
 
   const view = useMemo(() => new URLSearchParams(window.location.search).get('view')?.split(',').map(Number), [])
 
-  useFrame(() => {
-    if (free) return
+  const angles = useRef([0,0,0])
+  const orbit = useRef(null)
+  useFrame((_,dt) => {
+    if (!tracking) orbit.current = null
+    if (free && !tracking) {
+      angles.current.fill(0)
+      return
+    }
+    const smooth = angles.current
+    for (let i=0; i<3; i++) {
+      smooth[i] = THREE.MathUtils.damp(smooth[i], motion.current[i], 7, dt)
+    }
+    // Anchor to the current orbit when tracking starts after manual rotation.
+    if (free && !orbit.current) {
+      const pos = new THREE.Spherical().setFromVector3(tmp.copy(camera.position).sub(target.current))
+      orbit.current = {
+        radius: pos.radius / Math.exp(smooth[2]),
+        az: pos.theta - smooth[0]*DEG,
+        el: Math.PI/2 - pos.phi - smooth[1]*DEG
+      }
+    }
     if (view) Object.assign(cam, { radius: view[0], az: view[1], el: view[2], ty: view[3], follow: 0 })
     // follow the bud as the stem lifts it; keep the whole sculpture in frame on any aspect
     curve.getPoint(uniforms.uGrow.value, tmp)
@@ -28,8 +47,13 @@ export default function CameraController({ cam, uniforms, free }) {
     const fixed = new THREE.Vector3(0, cam.ty, 0)
     target.current.copy(fixed).lerp(tmp, cam.follow)
     const aspect = size.width / size.height
-    const r = cam.radius / Math.min(1, aspect * 0.95)
-    const az = cam.az * DEG, el = cam.el * DEG
+    const base = orbit.current ?? {
+      radius: cam.radius / Math.min(1, aspect * 0.95),
+      az: cam.az * DEG, el: cam.el * DEG
+    }
+    const r = base.radius * Math.exp(smooth[2])
+    const az = base.az + smooth[0]*DEG
+    const el = THREE.MathUtils.clamp(base.el + smooth[1]*DEG, 0.042, 1.55)
     camera.position.set(
       target.current.x + r * Math.cos(el) * Math.sin(az),
       Math.max(0.25, target.current.y + r * Math.sin(el)),
@@ -48,10 +72,10 @@ export default function CameraController({ cam, uniforms, free }) {
   return (
     <OrbitControls
       ref={controls}
-      enabled={free}
+      enabled={free && !tracking}
       enableDamping
       dampingFactor={0.06}
-      autoRotate={free}
+      autoRotate={free && !tracking}
       autoRotateSpeed={0.35}
       minDistance={2.5}
       maxDistance={30}

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import Webcam from "./Webcam"
 import { Canvas } from '@react-three/fiber'
 import languages from './utils/languageData.json'
 import { loadFonts } from './utils/fonts'
@@ -6,9 +7,10 @@ import { buildAtlas } from './utils/textAtlas'
 import { buildFlower } from './utils/petalCoordinates'
 import Experience from './components/Experience'
 
-// No titles, captions, counts or controls on screen: the sentences are the only text.
 // (Press R to replay the growth.)
 export default function App() {
+  const motion = useRef([0,0,0])
+  const [tracking,setTracking] = useState(false)
   const [data, setData] = useState(null)
   const [playId, setPlayId] = useState(0)
 
@@ -27,12 +29,15 @@ export default function App() {
   }, [])
 
   return (
+    <>
     <Canvas
       dpr={[1, 2]}
       gl={{ antialias: false, powerPreference: 'high-performance' }}
       camera={{ fov: 38, near: 0.05, far: 250, position: [3, 2, 4] }}
     >
-      {data && <Experience key={playId} atlas={data.atlas} flower={data.flower} playId={playId} />}
+      {data && <Experience motion={motion} tracking={tracking} key={playId} atlas={data.atlas} flower={data.flower} playId={playId} />}
     </Canvas>
+    <Webcam motion={motion} setTracking={setTracking} />
+    </>
   )
 }
