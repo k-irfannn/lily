@@ -12,13 +12,13 @@ test('moving right, up and closer raises the camera and reduces distance',()=>{
   assert.ok(az>0 && el>0 && zoom<0)
 })
 test('large movements stay bounded',()=>{
-  assert.deepEqual(offset(center,{x:1,y:1,size:0.05}),[-78,-52,0.52])
+  assert.deepEqual(offset(center,{x:1,y:1,size:0.05}),[-120,-68,0.65])
 })
 test('a small head movement gives an obvious change in perspective',()=>{
   const [az,el,zoom] = offset(center,{x:0.45,y:0.45,size:0.275})
-  assert.ok(Math.abs(az-18)<1e-6)
-  assert.ok(Math.abs(el-12)<1e-6)
-  assert.ok(Math.exp(zoom)<0.89)
+  assert.ok(Math.abs(az-28.8)<1e-6)
+  assert.ok(Math.abs(el-19.2)<1e-6)
+  assert.ok(Math.exp(zoom)<0.85)
 })
 
 import {handPosition, handOffset} from './src/pose.js'
@@ -34,9 +34,16 @@ test('pinch and spread change zoom independently of rotation',()=>{
   const close = handOffset(base,palm(0.1))
   const far = handOffset(base,palm(1.5))
   assert.deepEqual(close.slice(0,2),[0,0])
-  assert.ok(close[2]<-0.4 && far[2]>0.4)
+  assert.ok(close[2]<-0.55 && far[2]>0.55)
 })
 test('moving the palm or changing hand size preserves relative zoom',()=>{
   const [az,el,z] = handOffset(palm(0.8),palm(0.8,0.35,0.4,0.2))
   assert.ok(az>40 && el>16 && Math.abs(z)<1e-6)
+})
+test('a five percent palm shift gives 21.6 degrees horizontally and 13.2 vertically',()=>{
+  const [az,el] = handOffset(palm(0.8),palm(0.8,0.45,0.45))
+  assert.ok(Math.abs(az-21.6)<1e-6 && Math.abs(el-13.2)<1e-6)
+})
+test('hand rotation and pinch zoom stay bounded',()=>{
+  assert.deepEqual(handOffset(palm(1.5),palm(0,0.1,0.1)),[135,68,-0.65])
 })

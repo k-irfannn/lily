@@ -9,9 +9,9 @@ export function facePosition(box, width, height) {
 export function offset(center, current) {
   // A front camera's raw image is reversed relative to the viewer.
   return [
-    limit((center.x - current.x) * 360, 78),
-    limit((center.y - current.y) * 240, 52),
-    limit(Math.log(center.size / current.size) * 1.35, 0.52)
+    limit((center.x - current.x) * 576, 120),
+    limit((center.y - current.y) * 384, 68),
+    limit(Math.log(center.size / current.size) * 1.8, 0.65)
   ]
 }
 
@@ -27,8 +27,8 @@ export function handPosition(points, width, height) {
 
 export function handOffset(center, point) {
   return [
-    limit((center.x-point.x)*270,95),
-    limit((center.y-point.y)*165,55),
-    limit((point.gap-center.gap)*0.59,0.52)
+    limit((center.x-point.x)*432,135),
+    limit((center.y-point.y)*264,68),
+    limit((point.gap-center.gap)*0.8,0.65)
   ]
 }
