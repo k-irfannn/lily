@@ -13,15 +13,25 @@ export function frameLoop(video, hand, receive, fail) {
   const schedule = () => {
     handle = videoClock ? video.requestVideoFrameCallback(tick) : requestAnimationFrame(tick)
   }
+  let started, pending = false
   function finish(result) {
     gate.done()
-    if (!stopped) receive(result,performance.now())
+    if (stopped) return
+    const now = performance.now()
+    receive(result,now,now-started)
+    // A newer frame may already have arrived during inference.
+    if (worker && pending) capture(now)
   }
   async function tick(now) {
     if (stopped) return
     schedule()
+    capture(performance.now())
+  }
+  async function capture(now) {
     if (video.readyState < 2 || document.hidden || (local && now-lastLocal < 48)) return
-    if (!gate.take(video.currentTime)) return
+    pending = !gate.take(video.currentTime)
+    if (pending) return
+    started = now
     try {
       if (local) {
         lastLocal = now

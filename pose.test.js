@@ -73,3 +73,24 @@ test('small tremors are damped while deliberate movement responds quickly',()=>{
   assert.ok(pose.followRate(0,24,0)>20)
   assert.ok(pose.followRate(0,0.45,2)>20)
 })
+test('a stable palm rejects detector noise and preserves pinch precision',()=>{
+  const s={}
+  pose.steer(s,[0,0,0],0,0)
+  assert.deepEqual(pose.steer(s,[0.6,-0.45,0.015],50,30),[0,0,0])
+  const moved=pose.steer(s,[10,0,0.35],100,30)
+  assert.ok(moved[0]>=9 && moved[2]>0.32)
+})
+test('continuous motion gets bounded lead that stops on reversal or loss',()=>{
+  const s={}
+  pose.steer(s,[0,0,0],0,0)
+  pose.steer(s,[10,0,0],50,40)
+  const next=pose.steer(s,[20,0,0],100,40)
+  assert.ok(next[0]>20 && next[0]<=28)
+  assert.ok(pose.steer(s,[10,0,0],150,40)[0]<=10)
+  assert.deepEqual(pose.steer(s,[0,0,0],500,40),[0,0,0])
+})
+test('minor threshold noise does not interrupt a two-hand pinch',()=>{
+  const state={}
+  bloomGesture(state,[palm(.2),palm(.25)],0)
+  assert.equal(bloomGesture(state,[palm(.36),palm(.2)],155),'bud')
+})

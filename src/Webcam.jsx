@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { frameLoop } from './frameLoop'
-import { facePosition, offset, handPosition, handOffset, bloomGesture } from './pose'
+import { facePosition, offset, handPosition, handOffset, bloomGesture, steer } from './pose'
 
 export default function Webcam({ gesture, motion, setTracking }) {
   const active = useRef(null)
@@ -39,7 +39,7 @@ export default function Webcam({ gesture, motion, setTracking }) {
     if (!navigator.mediaDevices?.getUserMedia) return stop('Open in Chrome on localhost or HTTPS to use the camera.')
     const video = document.createElement('video')
     video.playsInline = video.muted = true
-    const session = { video }
+    const session = { video, filter: {} }
     active.current = session
     const live = () => active.current === session
     setMode(next)
@@ -56,7 +56,7 @@ export default function Webcam({ gesture, motion, setTracking }) {
       await video.play()
       if (!live()) return
       let lastSeen = -Infinity
-      session.cancel = frameLoop(video, hand, (result, now) => {
+      session.cancel = frameLoop(video, hand, (result, now, latency) => {
         if (!live()) return
         const hands = hand ? result.landmarks.map(points =>
           handPosition(points, video.videoWidth, video.videoHeight)) : []
@@ -64,18 +64,26 @@ export default function Webcam({ gesture, motion, setTracking }) {
         const box = result.box
         if (hands.length === 2) {
           session.lastPair = lastSeen = now
+          // Hold the current perspective while both hands control bloom.
           session.center = null
-          motion.current = [0,0,0]
+          session.filter = {}
+          session.anchor = motion.current
           setTracking(true)
           setReady(false)
           if (command) gesture.current = command
           setStatus(command === 'bud' ? 'Bud · Spread both pinches to bloom'
             : command === 'bloom' ? 'Bloom · Pinch both hands to close'
             : 'Two hands · Pinch both for a bud · Spread both to bloom')
-        } else if (box || (hands.length === 1 && now - (session.lastPair ?? -Infinity) > 180)) {
+        } else if (box || (hands.length === 1 && now - (session.lastPair ?? -Infinity) > 120)) {
           const point = hand ? hands[0] : facePosition(box,video.videoWidth,video.videoHeight)
           session.center ??= point
-          motion.current = (hand ? handOffset : offset)(session.center,point)
+          if (hand) {
+            const target = handOffset(session.center,point)
+            if (session.anchor) {
+              for (let i=0;i<3;i++) target[i] += session.anchor[i]
+            }
+            motion.current = steer(session.filter,target,now,latency)
+          } else motion.current = offset(session.center,point)
           lastSeen = now
           setReady(true)
           setTracking(true)
@@ -83,6 +91,8 @@ export default function Webcam({ gesture, motion, setTracking }) {
         }
         if (now - lastSeen > 750) {
           motion.current = [0,0,0]
+          session.center = session.anchor = null
+          session.filter = {}
           setStatus(hand ? 'Show one palm with thumb and index slightly apart' : 'Face the camera to track')
           setReady(false)
         }
@@ -100,7 +110,7 @@ export default function Webcam({ gesture, motion, setTracking }) {
 
   return <aside>
     <span role="status">{status}</span>
-    {ready && <button onClick={() => {active.current.center = null}}>Recenter</button>}
+    {ready && <button onClick={() => {active.current.center = active.current.anchor = null; active.current.filter = {}}}>Recenter</button>}
     {['head','hand'].map(kind => (
       <button key={kind} aria-pressed={mode === kind}
         title="Uses your camera locally. No audio or recording."

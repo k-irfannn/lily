@@ -36,8 +36,8 @@ export function handOffset(center, point) {
 // Both normalized gaps must agree for a short hold. Ignore mixed gestures.
 export function bloomGesture(state, hands, now) {
   const next = hands.length !== 2 ? null
-    : hands.every(p => p.gap < 0.34) ? 'bud'
-    : hands.every(p => p.gap > 0.86) ? 'bloom' : null
+    : hands.every(p => p.gap < (state.pending === 'bud' ? 0.43 : 0.34)) ? 'bud'
+    : hands.every(p => p.gap > (state.pending === 'bloom' ? 0.75 : 0.86)) ? 'bloom' : null
   if (state.pending !== next) {
     state.pending = next
     state.since = now
@@ -60,5 +60,34 @@ export function frameGate() {
 
 export function followRate(value, target, axis) {
   const distance = Math.abs(target-value) * (axis === 2 ? 55 : 1)
-  return 7 + 19 * Math.min(1, distance/12)
+  return 7 + 27 * Math.min(1, distance/8)
+}
+
+// Suppress stationary landmark jitter. Lead only consistent, recent movement.
+export function steer(state, target, now, latency) {
+  const dt = now - state.time
+  const previous = state.position
+  state.time = now
+  if (!previous || dt > 200 || dt <= 0) {
+    target = target.map((v,i) => limit(v,[135,68,0.65][i]))
+    state.position = target
+    state.delta = [0,0,0]
+    return target
+  }
+  const result = []
+  const next = target.map((value,i) => {
+    const threshold = i === 2 ? 0.023 : 0.7
+    const diff = value - previous[i]
+    const delta = Math.abs(diff) < threshold ? 0 : diff
+    const consistent = delta * state.delta[i] > 0
+    const lead = consistent && i !== 2
+      ? limit(Math.sign(delta)*Math.min(Math.abs(delta),Math.abs(state.delta[i])) *
+          Math.min(0.75, Math.max(0,latency)/dt), 8) : 0
+    state.delta[i] = delta
+    const position = delta ? value : previous[i]
+    result.push(limit(position+lead, [135,68,0.65][i]))
+    return position
+  })
+  state.position = next
+  return result
 }

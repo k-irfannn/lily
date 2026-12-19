@@ -85,9 +85,9 @@ export default function Experience({ atlas, flower, playId, gesture, motion, tra
       <Lighting />
       <TypographyFlower atlas={atlas} flower={flower} uniforms={uniforms} />
       <ParticleSystem uniforms={uniforms} />
-      <ReflectiveFloor />
+      {!tracking && <ReflectiveFloor />}
       <CameraController motion={motion} tracking={tracking} cam={cam} uniforms={uniforms} free={free} />
-      <EffectComposer multisampling={4}>
+      <EffectComposer multisampling={tracking ? 0 : 4}>
         <Bloom mipmapBlur luminanceThreshold={0.86} luminanceSmoothing={0.2} intensity={0.35} radius={0.6} />
         <Vignette eskil={false} offset={0.3} darkness={0.6} />
       </EffectComposer>
