@@ -44,7 +44,7 @@ export default function ReflectiveFloor() {
       <mesh rotation-x={-Math.PI / 2} position-y={0}>
         <planeGeometry args={[400, 400]} />
         <MeshReflectorMaterial
-          resolution={1024}
+          resolution={512}
           blur={[160, 40]}
           mixBlur={0.25}
           mixStrength={62}

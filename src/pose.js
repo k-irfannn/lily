@@ -44,3 +44,21 @@ export function bloomGesture(state, hands, now) {
   }
   return next && now - state.since >= 150 ? next : null
 }
+
+export function frameGate() {
+  let busy = false, last = -1
+  return {
+    take(time) {
+      if (busy || time === last) return false
+      busy = true
+      last = time
+      return true
+    },
+    done() { busy = false }
+  }
+}
+
+export function followRate(value, target, axis) {
+  const distance = Math.abs(target-value) * (axis === 2 ? 55 : 1)
+  return 7 + 19 * Math.min(1, distance/12)
+}

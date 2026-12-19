@@ -58,3 +58,18 @@ test('only matching, sustained two-hand gestures change the flower',()=>{
   assert.equal(bloomGesture(state,[open,open],800),null)
   assert.equal(bloomGesture(state,[open,open],1000),'bloom')
 })
+
+import * as pose from './src/pose.js'
+test('tracking drops duplicate and in-flight frames without queueing',()=>{
+  const gate = pose.frameGate()
+  assert.ok(gate.take(1))
+  assert.equal(gate.take(2),false)
+  gate.done()
+  assert.equal(gate.take(1),false)
+  assert.ok(gate.take(3))
+})
+test('small tremors are damped while deliberate movement responds quickly',()=>{
+  assert.ok(pose.followRate(0,0.3,0)<10)
+  assert.ok(pose.followRate(0,24,0)>20)
+  assert.ok(pose.followRate(0,0.45,2)>20)
+})

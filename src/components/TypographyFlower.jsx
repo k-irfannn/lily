@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useFrame } from "@react-three/fiber"
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { solidVertex, solidFragment, glowVertex, glowFragment } from '../shaders/wordShaders'
 
@@ -7,8 +8,12 @@ import { solidVertex, solidFragment, glowVertex, glowFragment } from '../shaders
  * InstancedBufferGeometry of sentence quads, drawn in two passes. No flower mesh exists.
  */
 export default function TypographyFlower({ atlas, flower, uniforms }) {
+  const trails = useRef()
+  useFrame(() => {
+    trails.current.visible = uniforms.uAssemble.value < 1 || uniforms.uGrow.value < 1 || uniforms.uLeaf.value < 1
+  }, -2)
   const geometry = useMemo(() => {
-    const base = new THREE.PlaneGeometry(1, 1, 8, 1)
+    const base = new THREE.PlaneGeometry(1, 1, 4, 1)
     const g = new THREE.InstancedBufferGeometry()
     g.index = base.index
     g.setAttribute('position', base.getAttribute('position'))
@@ -35,7 +40,7 @@ export default function TypographyFlower({ atlas, flower, uniforms }) {
   return (
     <group>
       <mesh geometry={geometry} material={solid} frustumCulled={false} renderOrder={1} />
-      <mesh geometry={geometry} material={glow} frustumCulled={false} renderOrder={2} />
+      <mesh ref={trails} geometry={geometry} material={glow} frustumCulled={false} renderOrder={2} />
     </group>
   )
 }

@@ -32,7 +32,7 @@ export default function App() {
   return (
     <>
     <Canvas
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       gl={{ antialias: false, powerPreference: 'high-performance' }}
       camera={{ fov: 38, near: 0.05, far: 250, position: [3, 2, 4] }}
     >

@@ -1,3 +1,4 @@
+import { followRate } from '../pose'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -29,7 +30,7 @@ export default function CameraController({ cam, uniforms, free, motion, tracking
     }
     const smooth = angles.current
     for (let i=0; i<3; i++) {
-      smooth[i] = THREE.MathUtils.damp(smooth[i], motion.current[i], 10, dt)
+      smooth[i] = THREE.MathUtils.damp(smooth[i], motion.current[i], followRate(smooth[i],motion.current[i],i), dt)
     }
     // Anchor to the current orbit when tracking starts after manual rotation.
     if (free && !orbit.current) {

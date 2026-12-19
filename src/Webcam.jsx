@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { createDetector } from './tracking'
+import { frameLoop } from './frameLoop'
 import { facePosition, offset, handPosition, handOffset, bloomGesture } from './pose'
 
 export default function Webcam({ gesture, motion, setTracking }) {
@@ -13,10 +13,9 @@ export default function Webcam({ gesture, motion, setTracking }) {
     active.current = null
     gesture.current = null
     if (session) {
-      clearTimeout(session.timer)
+      session.cancel?.()
       session.stream?.getTracks().forEach(track => track.stop())
       session.video.srcObject = null
-      session.detector?.close()
     }
     motion.current = [0,0,0]
     setTracking(false)
@@ -47,7 +46,7 @@ export default function Webcam({ gesture, motion, setTracking }) {
     setStatus('Allow camera access to begin')
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio:false, video:{ facingMode:'user', width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:24} }
+        audio:false, video:{ facingMode:'user', width:{ideal:480}, height:{ideal:360}, frameRate:{ideal:30} }
       })
       if (!live()) return stream.getTracks().forEach(track => track.stop())
       session.stream = stream
@@ -56,53 +55,41 @@ export default function Webcam({ gesture, motion, setTracking }) {
       setStatus('Starting local tracking…')
       await video.play()
       if (!live()) return
-      const detector = await createDetector(hand)
-      if (!live()) return detector.close()
-      session.detector = detector
-      let lastSeen = -Infinity, lastTime = -1
-      function tick() {
+      let lastSeen = -Infinity
+      session.cancel = frameLoop(video, hand, (result, now) => {
         if (!live()) return
-        try {
-          const now = performance.now()
-          if (video.readyState >= 2 && video.currentTime !== lastTime) {
-            lastTime = video.currentTime
-            const result = detector.detectForVideo(video, now)
-            const hands = hand ? result.landmarks.map(points =>
-              handPosition(points, video.videoWidth, video.videoHeight)) : []
-            const command = bloomGesture(session, hands, now)
-            const box = !hand && result.detections[0]?.boundingBox
-            if (hands.length === 2) {
-              session.lastPair = lastSeen = now
-              session.center = null
-              motion.current = [0,0,0]
-              setTracking(true)
-              setReady(false)
-              if (command) gesture.current = command
-              setStatus(command === 'bud' ? 'Bud · Spread both pinches to bloom'
-                : command === 'bloom' ? 'Bloom · Pinch both hands to close'
-                : 'Two hands · Pinch both for a bud · Spread both to bloom')
-            } else if (box || (hands.length === 1 && now - (session.lastPair ?? -Infinity) > 400)) {
-              const point = hand ? hands[0] : facePosition(box,video.videoWidth,video.videoHeight)
-              session.center ??= point
-              motion.current = (hand ? handOffset : offset)(session.center,point)
-              lastSeen = now
-              setReady(true)
-              setTracking(true)
-              setStatus(hand ? 'Pinch to zoom in · Spread to zoom out · Show both hands to bloom' : 'Move your head to look around · Lean in to zoom')
-            }
-          }
-          if (now - lastSeen > 750) {
-            motion.current = [0,0,0]
-            setStatus(hand ? 'Show one palm with thumb and index slightly apart' : 'Face the camera to track')
-            setReady(false)
-          }
-          session.timer = setTimeout(tick, 65)
-        } catch (error) {
-          console.error(error)
-          stop('Tracking stopped · Try again')
+        const hands = hand ? result.landmarks.map(points =>
+          handPosition(points, video.videoWidth, video.videoHeight)) : []
+        const command = bloomGesture(session, hands, now)
+        const box = result.box
+        if (hands.length === 2) {
+          session.lastPair = lastSeen = now
+          session.center = null
+          motion.current = [0,0,0]
+          setTracking(true)
+          setReady(false)
+          if (command) gesture.current = command
+          setStatus(command === 'bud' ? 'Bud · Spread both pinches to bloom'
+            : command === 'bloom' ? 'Bloom · Pinch both hands to close'
+            : 'Two hands · Pinch both for a bud · Spread both to bloom')
+        } else if (box || (hands.length === 1 && now - (session.lastPair ?? -Infinity) > 180)) {
+          const point = hand ? hands[0] : facePosition(box,video.videoWidth,video.videoHeight)
+          session.center ??= point
+          motion.current = (hand ? handOffset : offset)(session.center,point)
+          lastSeen = now
+          setReady(true)
+          setTracking(true)
+          setStatus(hand ? 'Pinch to zoom in · Spread to zoom out · Show both hands to bloom' : 'Move your head to look around · Lean in to zoom')
         }
-      }
-      tick()
+        if (now - lastSeen > 750) {
+          motion.current = [0,0,0]
+          setStatus(hand ? 'Show one palm with thumb and index slightly apart' : 'Face the camera to track')
+          setReady(false)
+        }
+      }, error => {
+        console.error(error)
+        if (live()) stop('Tracking stopped · Try again')
+      })
     } catch (error) {
       if (!live()) return
       console.error(error)
